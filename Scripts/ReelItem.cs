@@ -4,18 +4,21 @@ using UnityEngine.Video;
 
 public class ReelItem : MonoBehaviour
 {
-    [HideInInspector] public VideoPlayer videoPlayer;
-    [HideInInspector] public RawImage rawImage;
-    [HideInInspector] public RenderTexture renderTexture;
+    public VideoPlayer videoPlayer;
+    public RawImage rawImage;
+    public AudioSource audioSource; // 👈 Add this
 
-    void Start()
+    public void PlayClip(VideoClip clip)
     {
-        // Apply render texture to UI
-        videoPlayer.renderMode = VideoRenderMode.RenderTexture;
-        videoPlayer.targetTexture = renderTexture;
-        rawImage.texture = renderTexture;
-
-        videoPlayer.isLooping = true;
+        videoPlayer.clip = clip;
+        videoPlayer.audioOutputMode = VideoAudioOutputMode.AudioSource; // 🔥 IMPORTANT
+        videoPlayer.SetTargetAudioSource(0, audioSource);  // connect audio
         videoPlayer.Play();
+    }
+
+    void Update()
+    {
+        if (videoPlayer.isPlaying)
+            rawImage.texture = videoPlayer.texture;
     }
 }

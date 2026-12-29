@@ -1,51 +1,75 @@
-using UnityEngine;
+﻿using UnityEngine;
 using UnityEngine.Video;
+using System.Collections;
 
 public class SnapScroll : MonoBehaviour
 {
-    public Transform parent; // Parent that holds reel objects
+    public RectTransform parent;          // UI parent (Vertical Layout Group)
+    public float snapSpeed = 10f;
+
     private int currentIndex = 0;
+    private bool isSnapping = false;
 
-    private void Update()
+    void Update()
     {
-        if (Input.GetAxis("Mouse ScrollWheel") > 0f)
-            ScrollNext();
-        else if (Input.GetAxis("Mouse ScrollWheel") < 0f)
-            ScrollPrevious();
+        float scroll = Input.GetAxis("Mouse ScrollWheel");
+
+        if (!isSnapping && Mathf.Abs(scroll) > 0.01f)
+        {
+            if (scroll > 0) currentIndex = Mathf.Clamp(currentIndex - 1, 0, parent.childCount - 1);
+            else currentIndex = Mathf.Clamp(currentIndex + 1, 0, parent.childCount - 1);
+
+            StartCoroutine(SnapToReel());
+        }
     }
 
-    void Start()
+    IEnumerator SnapToReel()
     {
-        MoveToCurrent(); // Force it to stop other videos at launch
-    }
-    void ScrollNext()
-    {
-        currentIndex = Mathf.Clamp(currentIndex + 1, 0, parent.childCount - 1);
-        MoveToCurrent();
+        isSnapping = true;
+
+        // Height of one reel
+        float reelHeight = parent.GetChild(0).GetComponent<RectTransform>().rect.height;
+        Vector2 targetPos = new Vector2(0, currentIndex * reelHeight);
+
+        while (Vector2.Distance(parent.anchoredPosition, targetPos) > 1f)
+        {
+            parent.anchoredPosition = Vector2.Lerp(parent.anchoredPosition, targetPos, snapSpeed * Time.deltaTime);
+            yield return null;
+        }
+
+        parent.anchoredPosition = targetPos;
+        ActivateOnlySelectedReel();
+        isSnapping = false;
     }
 
-    void ScrollPrevious()
-    {
-        currentIndex = Mathf.Clamp(currentIndex - 1, 0, parent.childCount - 1);
-        MoveToCurrent();
-    }
 
-    void MoveToCurrent()
+    void ActivateOnlySelectedReel()
     {
         for (int i = 0; i < parent.childCount; i++)
         {
-            GameObject child = parent.GetChild(i).gameObject;
-            bool isActive = (i == currentIndex);
+            var reel = parent.GetChild(i).gameObject;
+            var player = reel.GetComponent<VideoPlayer>();
+            var audio = reel.GetComponent<AudioSource>();
 
-            child.SetActive(isActive);  // Only show this one
 
-            // Stop videos on inactive ones
-            var player = child.GetComponent<VideoPlayer>();
-            if (player != null)
+            if (i == currentIndex)
             {
-                if (isActive) player.Play();
-                else player.Stop();
+                reel.SetActive(true);
+                if (player != null)
+                {
+                    player.Stop();
+                    player.Play();
+                }
+                if (audio != null) audio.mute = false;   // 🔊 PLAY THIS ONE
             }
+            else
+            {
+                if (player != null) player.Stop();
+                if (audio != null) audio.mute = true;    // 🤫 MUTE OTHERS
+                reel.SetActive(false);
+            }
+
         }
     }
+
 }
